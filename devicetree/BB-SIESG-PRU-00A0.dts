@@ -1,0 +1,10 @@
+/dts-v1/;
+/plugin/;
+
+&pruss_tm {
+	status = "okay";
+};
+
+&pruss {
+	status = "okay";
+};

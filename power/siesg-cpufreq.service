@@ -1,0 +1,16 @@
+[Unit]
+Description=cpufreq-Governor auf 'ondemand' setzen (dynamisches Takt-Scaling)
+# Governor-Module muessen geladen sein -> nach systemd-modules-load.service
+# einordnen. Bewusst KEIN After=multi-user.target zusammen mit
+# WantedBy=multi-user.target (dieser Selbst-Widerspruch laesst die Unit beim
+# Boot ueberspringen).
+After=systemd-modules-load.service
+Wants=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/siesg-set-governor.sh ondemand
+
+[Install]
+WantedBy=multi-user.target

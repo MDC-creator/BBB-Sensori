@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Kernel-/PRU-Build-Artefakte
+*.o
+*.ko
+*.mod
+*.mod.c
+*.cmd
+*.order
+*.symvers
+.tmp_versions/
+*.out
+*.map
+*.lst
+
+# Laufzeit-Zustand (gehoert nicht ins Repo)
+current_cmd.json
+alarms.json
+*.log
+
+# Secrets (Zugangsdaten liegen auf dem Board unter /etc/siesg/mqtt.conf)
+mqtt.conf
+*.pem
+*.key
+id_rsa*
+.env
+.env.*
+
+# Rust (Cargo.lock bleibt im Repo: reproduzierbarer Binary-Build)
+target/
+
+# OS/Editor
+.DS_Store
+*.swp
+*~
+
+# Secure Boot: keine Schluessel/Binaerartefakte
+secureboot/keys/
+secureboot/**/*.itb
+secureboot/**/*.dtb
+secureboot/**/zImage

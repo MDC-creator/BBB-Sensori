@@ -1,0 +1,14 @@
+[Unit]
+Description=SIESG Ring MQTT Bridge (HiveMQ -> current_cmd.json/alarms.json)
+After=network-online.target siesg-ring.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/debian/ring_engine
+ExecStart=/usr/bin/python3 /home/debian/ring_engine/ring_mqtt.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

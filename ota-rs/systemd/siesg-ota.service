@@ -1,0 +1,8 @@
+[Unit]
+Description=SIESG OTA-Update des Sensor-Dienstes
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/ota-update

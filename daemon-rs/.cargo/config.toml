@@ -1,0 +1,12 @@
+# Cross-Compilation für den BeagleBone Black (ARMv7, hard-float).
+# Erfordert das Paket gcc-arm-linux-gnueabihf.
+[target.armv7-unknown-linux-gnueabihf]
+linker = "arm-linux-gnueabihf-gcc"
+
+# Statischer Build (musl): das Binary läuft ohne glibc-Abhängigkeit auf jedem
+# ARM-Linux. rust-lld als Linker, der vorhandene gnu-gcc als C-Backend (ring).
+[target.armv7-unknown-linux-musleabihf]
+linker = "rust-lld"
+
+[env]
+CC_armv7_unknown_linux_musleabihf = "arm-linux-gnueabihf-gcc"

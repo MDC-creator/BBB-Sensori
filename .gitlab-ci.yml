@@ -1,0 +1,30 @@
+# CI für den Rust-Sensor-Dienst: Format, Lint und Release-Build.
+# Kernel-Treiber und PRU-Firmware werden hier nicht gebaut – sie brauchen
+# Kernel-Headers bzw. den TI-clpru-Compiler und laufen auf dem Board.
+
+stages:
+  - pruefen
+
+rust:
+  stage: pruefen
+  image: rust:latest
+  variables:
+    CARGO_HOME: "$CI_PROJECT_DIR/.cargo"
+  cache:
+    key: rust-daemon
+    paths:
+      - .cargo/
+      - daemon-rs/target/
+      - ota-rs/target/
+  before_script:
+    - rustup component add rustfmt clippy
+  script:
+    - |
+      for crate in daemon-rs ota-rs; do
+        echo "=== $crate ==="
+        ( cd "$crate" \
+          && cargo fmt --check \
+          && cargo clippy --all-targets -- -D warnings \
+          && cargo test \
+          && cargo build --release )
+      done

@@ -1,0 +1,12 @@
+[Unit]
+Description=SIESG Sensor Publisher (Rust, AHT20/HC-SR04 -> HiveMQ)
+After=network-online.target systemd-modules-load.service
+Wants=network-online.target systemd-modules-load.service
+
+[Service]
+ExecStart=/usr/local/bin/sensor-mqtt
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

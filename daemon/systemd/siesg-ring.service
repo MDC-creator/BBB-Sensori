@@ -1,0 +1,20 @@
+[Unit]
+Description=SIESG WS2812 Ring Daemon (PRU0 Anzeige + Animation/Alarme)
+# WICHTIG: NICHT "After=multi-user.target" bei gleichzeitigem
+# "WantedBy=multi-user.target" -- das ist widerspruechlich und fuehrt dazu,
+# dass der Dienst beim Boot uebersprungen wird (startete nur bei manuellem
+# restart). Stattdessen nach dem Treiber-Laden (setzt den P9_27-Pinmux) starten.
+After=siesg-module.service
+Wants=siesg-module.service
+
+[Service]
+Type=simple
+WorkingDirectory=/home/debian/ring_engine
+# Vor dem Start sicherstellen, dass die v2-Firmware auf PRU0 laeuft:
+ExecStartPre=/home/debian/ring_engine/ensure_pru.sh
+ExecStart=/usr/bin/python3 /home/debian/ring_engine/ring_daemon.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

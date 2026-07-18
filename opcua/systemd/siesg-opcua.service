@@ -1,0 +1,12 @@
+[Unit]
+Description=SIESG OPC-UA Server (IT/OT-Bruecke, sensori/sensors -> OPC-UA)
+After=network-online.target siesg-sensor-rs.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/local/bin/opcua_server.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,192 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1690" font-family="'Inter','Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif">
+  <style>
+    .band{stroke-width:1}
+    .card{fill:#ffffff;stroke:#e2e8f0;stroke-width:1}
+    .t{font-size:21px;font-weight:700;fill:#0f2740}
+    .d{font-size:17px;fill:#475569}
+    .note{font-size:15.5px;fill:#5b6b7f;font-weight:500}
+    .tier{font-size:15px;font-weight:800;fill:#ffffff;letter-spacing:1.2px}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,'Courier New',monospace}
+    .tag{font-size:14px;font-weight:700}
+    .pilltxt{font-size:16px;font-weight:700;fill:#334155}
+    .rl{font-size:17px;font-weight:800;letter-spacing:2.5px}
+  </style>
+
+  <rect x="0" y="0" width="1440" height="1690" fill="#ffffff"/>
+
+  <!-- Kopf -->
+  <text x="52" y="62" font-size="36" font-weight="800" fill="#0f2740" letter-spacing="-0.5">Sensori Sensor Gateway &#8212; Systemarchitektur</text>
+  <text x="52" y="94" font-size="18" fill="#5b6b7f" font-weight="500">BeagleBone Black (AM335x &#183; Cortex-A8 + 2&#215; PRU) &#183; Debian 12 &#183; Linux 6.12-rt</text>
+  <!-- Legende -->
+  <line x1="1066" y1="58" x2="1096" y2="58" stroke="#0d9488" stroke-width="4" stroke-linecap="round"/>
+  <text x="1104" y="63" font-size="15.5" font-weight="600" fill="#334155">Telemetrie &#8593;</text>
+  <line x1="1252" y1="58" x2="1282" y2="58" stroke="#4f46e5" stroke-width="4" stroke-linecap="round"/>
+  <text x="1290" y="63" font-size="15.5" font-weight="600" fill="#334155">Steuerung &#8595;</text>
+  <line x1="52" y1="118" x2="1388" y2="118" stroke="#0f2740" stroke-width="2"/>
+
+  <!-- Fluss-Schienen -->
+  <rect x="72" y="210" width="46" height="1400" rx="14" fill="#e2f4ef"/>
+  <polygon points="95,188 82,208 108,208" fill="#0d9488"/>
+  <text class="rl" fill="#0d9488" x="95" y="910" text-anchor="middle" transform="rotate(-90 95 910)">TELEMETRIE</text>
+  <rect x="1322" y="210" width="46" height="1400" rx="14" fill="#ecedfd"/>
+  <polygon points="1345,1632 1332,1612 1358,1612" fill="#4f46e5"/>
+  <text class="rl" fill="#4f46e5" x="1345" y="910" text-anchor="middle" transform="rotate(90 1345 910)">STEUERUNG</text>
+
+  <!-- Verbindungsachse -->
+  <line x1="720" y1="344" x2="720" y2="1434" stroke="#e2e8f0" stroke-width="2" stroke-dasharray="6 6"/>
+
+  <!-- ==================== BAND 1 : CLOUD / WEB (Indigo) ==================== -->
+  <rect class="band" x="140" y="130" width="1160" height="214" rx="18" fill="#eef0fe" stroke="#dfe3fd"/>
+  <rect x="158" y="150" width="132" height="32" rx="16" fill="#4f46e5"/>
+  <text class="tier" x="224" y="171" text-anchor="middle">CLOUD / WEB</text>
+  <text class="note" x="306" y="171">Darstellung &amp; Nachrichten-Bus</text>
+
+  <rect class="card" x="158" y="206" width="554" height="118" rx="12"/>
+  <rect x="158" y="216" width="6" height="98" rx="3" fill="#4f46e5"/>
+  <text class="t" x="182" y="246">Web-Oberfl&#228;che &#183; Vercel / Next.js</text>
+  <text class="d" x="182" y="276">Live-Dashboard &amp; Steuerung. Sendet Kommandos,</text>
+  <text class="d" x="182" y="302">zeigt Sensorwerte in Echtzeit.</text>
+
+  <rect class="card" x="728" y="206" width="554" height="118" rx="12"/>
+  <rect x="728" y="216" width="6" height="98" rx="3" fill="#4f46e5"/>
+  <text class="t" x="752" y="246">MQTT-Broker &#183; HiveMQ (TLS 8883)</text>
+  <text class="d" x="752" y="276">Retained Topics, TLS auf Port 8883, getrennte</text>
+  <text class="d" x="752" y="302">Lese-/Schreibrechte f&#252;r Board und Web.</text>
+
+  <rect x="460" y="352" width="520" height="36" rx="18" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="pilltxt mono" x="720" y="376" text-anchor="middle">MQTT / TLS 8883 &#183; Telemetrie &#8593; &#183; Steuerung &#8595;</text>
+
+  <!-- ==================== BAND 2 : USERSPACE (Blau) ==================== -->
+  <rect class="band" x="140" y="400" width="1160" height="430" rx="18" fill="#eaf1fe" stroke="#d8e6fd"/>
+  <rect x="158" y="420" width="122" height="32" rx="16" fill="#2563eb"/>
+  <text class="tier" x="219" y="441" text-anchor="middle">USERSPACE</text>
+  <text class="note" x="296" y="441">systemd-Dienste auf dem Board</text>
+
+  <!-- Reihe 0 -->
+  <rect class="card" x="158" y="478" width="364" height="158" rx="12"/>
+  <rect x="158" y="488" width="6" height="138" rx="3" fill="#2563eb"/>
+  <text class="t" x="182" y="518">Sensor-Dienst</text>
+  <text class="d" x="182" y="548">AHT20 (I&#178;C) + HC-SR04,</text>
+  <text class="d mono" x="182" y="574">sendet sensori/sensors (2 s).</text>
+  <rect x="182" y="596" width="106" height="28" rx="7" fill="#fff1e7"/>
+  <text class="tag mono" x="235" y="615" text-anchor="middle" fill="#c2410c">Rust &#183; musl</text>
+
+  <rect class="card" x="538" y="478" width="364" height="158" rx="12"/>
+  <rect x="538" y="488" width="6" height="138" rx="3" fill="#2563eb"/>
+  <text class="t" x="562" y="518">ring_mqtt &#8594; ring_daemon</text>
+  <text class="d" x="562" y="548">Pr&#252;ft Kommandos, Animation</text>
+  <text class="d" x="562" y="574">&amp; Alarme, f&#252;llt Shared-RAM.</text>
+  <rect x="562" y="596" width="74" height="28" rx="7" fill="#eef6ff"/>
+  <text class="tag mono" x="599" y="615" text-anchor="middle" fill="#1d4ed8">Python</text>
+
+  <rect class="card" x="918" y="478" width="364" height="158" rx="12"/>
+  <rect x="918" y="488" width="6" height="138" rx="3" fill="#2563eb"/>
+  <text class="t" x="942" y="518">rgb_mqtt</text>
+  <text class="d" x="942" y="548">Status-LED: Temperatur</text>
+  <text class="d" x="942" y="574">oder Fernkommando.</text>
+  <rect x="942" y="596" width="74" height="28" rx="7" fill="#eef6ff"/>
+  <text class="tag mono" x="979" y="615" text-anchor="middle" fill="#1d4ed8">Python</text>
+
+  <!-- Reihe 1 -->
+  <rect class="card" x="158" y="652" width="364" height="158" rx="12"/>
+  <rect x="158" y="662" width="6" height="138" rx="3" fill="#2563eb"/>
+  <text class="t" x="182" y="692">OPC-UA-Gateway <tspan class="mono" font-weight="700">:4840</tspan></text>
+  <text class="d mono" x="182" y="722">Spiegelt sensori/sensors</text>
+  <text class="d" x="182" y="748">in einen OPC-UA-Baum.</text>
+  <rect x="182" y="770" width="74" height="28" rx="7" fill="#eef6ff"/>
+  <text class="tag mono" x="219" y="789" text-anchor="middle" fill="#1d4ed8">Python</text>
+
+  <rect class="card" x="538" y="652" width="364" height="158" rx="12"/>
+  <rect x="538" y="662" width="6" height="138" rx="3" fill="#2563eb"/>
+  <text class="t" x="562" y="692">OTA-Updater</text>
+  <text class="d" x="562" y="722">Selbst-Update aus GitLab,</text>
+  <text class="d" x="562" y="748">SHA-256, Auto-Rollback.</text>
+  <rect x="562" y="770" width="56" height="28" rx="7" fill="#fff1e7"/>
+  <text class="tag mono" x="590" y="789" text-anchor="middle" fill="#c2410c">Rust</text>
+
+  <rect class="card" x="918" y="652" width="364" height="158" rx="12"/>
+  <rect x="918" y="662" width="6" height="138" rx="3" fill="#2563eb"/>
+  <text class="t" x="942" y="692">systemd-Integration</text>
+  <text class="d" x="942" y="722">Boot-Reihenfolge; l&#228;dt</text>
+  <text class="d mono" x="942" y="748">PRU-Firmware (ExecStartPre).</text>
+  <rect x="942" y="770" width="62" height="28" rx="7" fill="#eef2f7"/>
+  <text class="tag mono" x="973" y="789" text-anchor="middle" fill="#475569">units</text>
+
+  <rect x="485" y="838" width="470" height="36" rx="18" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="pilltxt mono" x="720" y="862" text-anchor="middle">sysfs &#183; /dev/i2c &#183; /dev/mem (Shared RAM)</text>
+
+  <!-- ==================== BAND 3 : KERNEL (Cyan) ==================== -->
+  <rect class="band" x="140" y="886" width="1160" height="238" rx="18" fill="#e7f6fb" stroke="#cfeef7"/>
+  <rect x="158" y="906" width="92" height="32" rx="16" fill="#0891b2"/>
+  <text class="tier" x="204" y="927" text-anchor="middle">KERNEL</text>
+  <text class="note" x="266" y="927">Eigener Treiber + Bare-Metal-Echtzeitkern</text>
+
+  <rect class="card" x="158" y="964" width="554" height="140" rx="12"/>
+  <rect x="158" y="974" width="6" height="120" rx="3" fill="#0891b2"/>
+  <text class="t" x="182" y="998">siesg_driver.ko</text>
+  <text class="d" x="182" y="1028">HC-SR04 per GPIO-IRQ +</text>
+  <text class="d mono" x="182" y="1054">struct completion (kein Busy-Poll).</text>
+  <rect x="182" y="1070" width="152" height="28" rx="7" fill="#eef2f7"/>
+  <text class="tag mono" x="258" y="1089" text-anchor="middle" fill="#475569">C &#183; Kernel-Modul</text>
+
+  <rect class="card" x="728" y="964" width="554" height="140" rx="12"/>
+  <rect x="728" y="974" width="6" height="120" rx="3" fill="#0891b2"/>
+  <text class="t" x="752" y="998">PRU0-Firmware</text>
+  <text class="d" x="752" y="1028">Zyklusgenaues WS2812-Timing,</text>
+  <text class="d" x="752" y="1054">Shared-RAM-Handshake mit Linux.</text>
+  <rect x="752" y="1070" width="132" height="28" rx="7" fill="#fdf2f8"/>
+  <text class="tag mono" x="818" y="1089" text-anchor="middle" fill="#a21caf">C &#183; Bare-Metal</text>
+
+  <rect x="505" y="1132" width="430" height="36" rx="18" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="pilltxt mono" x="720" y="1156" text-anchor="middle">pinctrl + GPIO &#183; r30 / Shared RAM</text>
+
+  <!-- ==================== BAND 4 : DEVICE TREE / BOOT (Teal) ==================== -->
+  <rect class="band" x="140" y="1180" width="1160" height="198" rx="18" fill="#e6f6f3" stroke="#cbeee6"/>
+  <rect x="158" y="1200" width="182" height="32" rx="16" fill="#0d9488"/>
+  <text class="tier" x="249" y="1221" text-anchor="middle">DEVICE TREE / BOOT</text>
+  <text class="note" x="356" y="1221">Hardware-Beschreibung &amp; Start</text>
+
+  <rect class="card" x="158" y="1258" width="554" height="100" rx="12"/>
+  <rect x="158" y="1268" width="6" height="80" rx="3" fill="#0d9488"/>
+  <text class="t" x="182" y="1292">U-Boot + Device-Tree-Overlays</text>
+  <text class="d mono" x="182" y="1322">Eigene Overlays, Pinmux, benannte GPIOs.</text>
+
+  <rect class="card" x="728" y="1258" width="554" height="100" rx="12"/>
+  <rect x="728" y="1268" width="6" height="80" rx="3" fill="#0d9488"/>
+  <text class="t" x="752" y="1292">Verified Boot &#183; FIT / RSA-2048</text>
+  <text class="d" x="752" y="1322">Signaturkette ab U-Boot (GP, lokal gezeigt).</text>
+
+  <rect x="540" y="1386" width="360" height="36" rx="18" fill="#ffffff" stroke="#cbd5e1"/>
+  <text class="pilltxt mono" x="720" y="1410" text-anchor="middle">I&#178;C &#183; GPIO &#183; 1-Wire-Timing</text>
+
+  <!-- ==================== BAND 5 : HARDWARE (Slate) ==================== -->
+  <rect class="band" x="140" y="1434" width="1160" height="176" rx="18" fill="#eef1f5" stroke="#dde3ea"/>
+  <rect x="158" y="1454" width="112" height="32" rx="16" fill="#475569"/>
+  <text class="tier" x="214" y="1475" text-anchor="middle">HARDWARE</text>
+  <text class="note" x="286" y="1475">Sensoren &amp; Aktoren</text>
+
+  <rect class="card" x="158" y="1512" width="272" height="82" rx="12"/>
+  <rect x="158" y="1522" width="6" height="62" rx="3" fill="#64748b"/>
+  <text class="t" x="182" y="1546">HC-SR04</text>
+  <text class="d" x="182" y="1574">Ultraschall-Distanz</text>
+
+  <rect class="card" x="442" y="1512" width="272" height="82" rx="12"/>
+  <rect x="442" y="1522" width="6" height="62" rx="3" fill="#64748b"/>
+  <text class="t" x="466" y="1546">AHT20</text>
+  <text class="d mono" x="466" y="1574">Temp/Feuchte &#183; 0x38</text>
+
+  <rect class="card" x="726" y="1512" width="272" height="82" rx="12"/>
+  <rect x="726" y="1522" width="6" height="62" rx="3" fill="#64748b"/>
+  <text class="t" x="750" y="1546">WS2812-Ring</text>
+  <text class="d" x="750" y="1574">12 adressierbare LEDs</text>
+
+  <rect class="card" x="1010" y="1512" width="272" height="82" rx="12"/>
+  <rect x="1010" y="1522" width="6" height="62" rx="3" fill="#64748b"/>
+  <text class="t" x="1034" y="1546">RGB-Status-LED</text>
+  <text class="d" x="1034" y="1574">PWM-Farbstatus</text>
+
+  <!-- Fu&#223;zeile -->
+  <line x1="52" y1="1636" x2="1388" y2="1636" stroke="#e2e8f0" stroke-width="1"/>
+  <text x="52" y="1664" font-size="15" fill="#5b6b7f">Schichten: Bootloader &#183; Device Tree &#183; Kernel-Treiber &#183; PRU-Firmware &#183; Dienste &#183; Cloud-Br&#252;cke.</text>
+  <text x="1388" y="1664" font-size="15" fill="#5b6b7f" text-anchor="end">gitlab.com/dhiacho/bbb-sensori</text>
+</svg>

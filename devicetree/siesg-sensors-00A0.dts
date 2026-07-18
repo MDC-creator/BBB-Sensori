@@ -1,0 +1,43 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "ti,beaglebone", "ti,beaglebone-black", "ti,beaglebone-green";
+
+	fragment@0 {
+		target = <&am33xx_pinmux>;
+		__overlay__ {
+			siesg_pins: pinmux_siesg_pins {
+				/*
+				 * WICHTIG: Dieser Controller hat #pinctrl-cells = <2>.
+				 * Format pro Pin ist DREIER-Tupel: <offset  conf  mux>.
+				 * Register-Wert = conf | mux.
+				 *   conf = obere Bits (bit3 pull-dis, bit4 pull-up,
+				 *          bit5 rx-active/input, bit6 slew)
+				 *   mux  = Modus 0..7 (bits 0-2)
+				 */
+				pinctrl-single,pins = <
+					0x03c 0x20 0x07	/* P8_15 HC-SR04 echo -> 0x27 mode7 gpio1_15 input, pull-down */
+					0x038 0x00 0x07	/* P8_16 HC-SR04 trig -> 0x07 mode7 gpio1_14 output, no pull */
+					0x1a4 0x08 0x05	/* P9_27 WS2812 DIN   -> 0x0d mode5 r30.5 output, no pull */
+				>;
+			};
+		};
+	};
+
+	fragment@1 {
+		target-path = "/";
+		__overlay__ {
+			siesg_sensors: siesg-sensors {
+				compatible = "siesg,sensor-gateway";
+				pinctrl-names = "default";
+				pinctrl-0 = <&siesg_pins>;
+
+				hcsr04-trig-gpios = <&gpio1 14 0>;
+				hcsr04-echo-gpios = <&gpio1 15 0>;
+
+				status = "okay";
+			};
+		};
+	};
+};

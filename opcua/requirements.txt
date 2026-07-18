@@ -1,0 +1,18 @@
+# OPC-UA-Server-Abhaengigkeiten.
+#
+# Debian 13 (Trixie, Python 3.13): piwheels liefert fertige armv7-Wheels, daher
+# laeuft die aktuelle asyncua direkt (kein Rust-Build noetig). Installation:
+#
+#   sudo pip install --break-system-packages --ignore-installed asyncua
+#
+# (--ignore-installed umgeht den Konflikt mit dem apt-Paket python3-cryptography,
+#  das pip mangels RECORD-Datei nicht deinstallieren kann; pip legt cryptography
+#  frisch nach /usr/local und schattet die apt-Version, ohne sie zu loeschen.)
+#
+# Debian 12 (Bookworm) brauchte dagegen asyncua==0.9.98 (kompatibel zur dort
+# vorinstallierten cryptography 38).
+#
+# paho-mqtt ist bereits fuer die anderen Dienste installiert (Debian 13: 2.x,
+# Client-Konstruktor braucht CallbackAPIVersion.VERSION1).
+asyncua
+paho-mqtt

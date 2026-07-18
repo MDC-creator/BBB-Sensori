@@ -1,0 +1,14 @@
+[Unit]
+Description=SIESG RGB-LED MQTT Bridge (sensori/led/set -> P8-Pins, Temp als Default)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/debian/ring_engine
+ExecStart=/usr/bin/python3 /home/debian/ring_engine/rgb_mqtt.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Taeglicher OTA-Check des Sensor-Dienstes
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

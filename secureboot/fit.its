@@ -1,0 +1,47 @@
+/dts-v1/;
+
+/ {
+	description = "SIESG signiertes Kernel-FIT (Verified Boot, AM335x)";
+	#address-cells = <1>;
+
+	images {
+		kernel {
+			description = "Linux 6.12.93-bone-rt-r63 (zImage)";
+			data = /incbin/("zImage");
+			type = "kernel";
+			arch = "arm";
+			os = "linux";
+			compression = "none";
+			load = <0x80008000>;
+			entry = <0x80008000>;
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+
+		fdt {
+			description = "am335x-boneblack Device Tree";
+			data = /incbin/("am335x-boneblack.dtb");
+			type = "flat_dt";
+			arch = "arm";
+			compression = "none";
+			hash-1 {
+				algo = "sha256";
+			};
+		};
+	};
+
+	configurations {
+		default = "conf";
+		conf {
+			description = "BeagleBone Black, signiert";
+			kernel = "kernel";
+			fdt = "fdt";
+			signature-1 {
+				algo = "sha256,rsa2048";
+				key-name-hint = "dev";
+				sign-images = "kernel", "fdt";
+			};
+		};
+	};
+};

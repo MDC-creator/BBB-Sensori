@@ -1,0 +1,14 @@
+[Unit]
+Description=SIESG Sensor Publisher (AHT20 -> HiveMQ sensori/sensors)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/debian/ring_engine
+ExecStart=/usr/bin/python3 /home/debian/ring_engine/sensor_mqtt.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

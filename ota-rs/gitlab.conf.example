@@ -1,0 +1,5 @@
+# Vorlage für /etc/siesg/gitlab.conf (auf dem Board, root-only, chmod 0600).
+# Das echte Token gehört NICHT ins Repository.
+api=https://gitlab.com
+project=<PROJEKT-ID>
+token=<PROJECT-ACCESS-TOKEN mit read_api>
