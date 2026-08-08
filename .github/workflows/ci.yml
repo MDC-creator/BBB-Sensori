@@ -1,0 +1,61 @@
+# Continuous Integration für das Sensor-Gateway.
+#
+# Läuft bei jedem Push und Pull Request. Schlägt ein Schritt fehl, wird der
+# Workflow rot; mit aktivierter Branch-Protection blockiert das den Merge.
+#
+#   rust     – Format, Lint und Tests für beide Rust-Dienste (daemon-rs, ota-rs)
+#   cppcheck – statische Analyse der C-Anteile (Kernel-Treiber + PRU-Firmware)
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust-Toolchain vorbereiten
+        run: rustup component add rustfmt clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            daemon-rs
+            ota-rs
+
+      - name: fmt, clippy, test, build
+        run: |
+          for crate in daemon-rs ota-rs; do
+            echo "::group::$crate"
+            ( cd "$crate" \
+              && cargo fmt --check \
+              && cargo clippy --all-targets -- -D warnings \
+              && cargo test \
+              && cargo build --release )
+            echo "::endgroup::"
+          done
+
+  cppcheck:
+    name: Cppcheck (C statische Analyse)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cppcheck installieren
+        run: sudo apt-get update && sudo apt-get install -y cppcheck
+
+      # --error-exitcode=1 macht jede nicht unterdrückte Meldung zum Build-Fehler.
+      # Die Ausnahmen in .cppcheck-suppressions decken nur bekanntes Rauschen ab
+      # (fehlende Kernel-/PRU-Header, callback-basierte Funktionen), sodass echte
+      # neue Warnungen den Build rot färben.
+      - name: Statische Analyse
+        run: |
+          cppcheck --enable=all --inline-suppr --error-exitcode=1 \
+            --suppressions-list=.cppcheck-suppressions \
+            kernel/siesg_driver/ pru/ws2812/

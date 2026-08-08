@@ -7,6 +7,8 @@
 
 use std::error::Error;
 use std::fs;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -26,6 +28,11 @@ const DISTANCE_SYSFS: &str = "/sys/devices/platform/siesg-sensors/distance";
 const CPU_TEMP_SYSFS: &str = "/sys/class/thermal/thermal_zone0/temp";
 
 const INTERVAL: Duration = Duration::from_secs(2);
+
+/// Software-Watchdog: bleibt die MQTT-Verbindung länger als diese Spanne ohne
+/// Lebenszeichen (kein Ereignis aus dem Eventloop, auch kein Keep-Alive-Ping),
+/// gilt sie als tot. Drei Keep-Alive-Intervalle (3 × 30 s) Toleranz.
+const WATCHDOG_TIMEOUT: Duration = Duration::from_secs(90);
 
 /// Nutzlast auf `sensori/sensors`, Feldnamen wie vom Dashboard erwartet.
 /// Nicht verfügbare Werte werden als `null` gesendet (daher `Option`).
@@ -91,6 +98,14 @@ fn now_ms() -> u128 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis()
+}
+
+/// Reine Watchdog-Entscheidung: Ist seit dem letzten Lebenszeichen mehr Zeit
+/// vergangen als die erlaubte Spanne? `saturating_sub` fängt eine rückwärts
+/// springende Uhr ab (Ergebnis 0 ⇒ nicht abgelaufen). Ohne Hardware, daher
+/// unter `#[test]` prüfbar.
+fn watchdog_expired(last_ok_ms: u64, now_ms: u64, timeout: Duration) -> bool {
+    now_ms.saturating_sub(last_ok_ms) >= timeout.as_millis() as u64
 }
 
 /// AHT20 auslösen und Roh-Bytes lesen. Rückgabe `(temp_C, humidity_%)`.
@@ -180,13 +195,24 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     let (client, mut connection) = Client::new(options, 10);
 
+    // Zeitstempel (ms) des letzten MQTT-Lebenszeichens, geteilt mit dem
+    // Verbindungs-Thread. Jedes erfolgreiche Eventloop-Ereignis – auch der
+    // Keep-Alive-Ping – frischt ihn auf; der Watchdog im Hauptthread liest ihn.
+    let last_mqtt_ok = Arc::new(AtomicU64::new(now_ms() as u64));
+
     // Der Verbindungs-Eventloop muss laufend abgepumpt werden, sonst blockiert
-    // publish(). Wir treiben ihn in einem eigenen Thread und werten nur Fehler aus.
+    // publish(). Wir treiben ihn in einem eigenen Thread: jedes Ok ist ein
+    // Lebenszeichen, bei Fehlern bleibt der Zeitstempel stehen und der Watchdog
+    // greift.
+    let last_ok_writer = Arc::clone(&last_mqtt_ok);
     thread::spawn(move || {
         for event in connection.iter() {
-            if let Err(err) = event {
-                eprintln!("[sensor-mqtt] MQTT-Verbindung: {err}");
-                thread::sleep(Duration::from_secs(1));
+            match event {
+                Ok(_) => last_ok_writer.store(now_ms() as u64, Ordering::Relaxed),
+                Err(err) => {
+                    eprintln!("[sensor-mqtt] MQTT-Verbindung: {err}");
+                    thread::sleep(Duration::from_secs(1));
+                }
             }
         }
     });
@@ -205,6 +231,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
 
     loop {
+        // Watchdog: Ist die MQTT-Verbindung zu lange ohne Lebenszeichen, wird in
+        // den sicheren Zustand zurückgesetzt = kontrollierter Prozess-Neustart
+        // durch systemd (Restart=on-failure). Der Neustart baut TLS-Verbindung
+        // und Client-Zustand frisch auf, statt mit einer hängenden Verbindung
+        // stille, veraltete Daten weiterzuführen.
+        let now = now_ms() as u64;
+        if watchdog_expired(last_mqtt_ok.load(Ordering::Relaxed), now, WATCHDOG_TIMEOUT) {
+            let stumm_s = now.saturating_sub(last_mqtt_ok.load(Ordering::Relaxed)) / 1000;
+            eprintln!(
+                "[watchdog] MQTT seit {stumm_s}s ohne Lebenszeichen (Timeout {}s) – \
+                 Reset in sicheren Zustand via Prozess-Neustart. ts={now}",
+                WATCHDOG_TIMEOUT.as_secs()
+            );
+            std::process::exit(1);
+        }
+
         let (temp, humidity) = match read_aht20(&mut aht20) {
             Ok((t, h)) => (Some(t), Some(h)),
             Err(err) => {
@@ -260,6 +302,25 @@ mod tests {
         let (temp, humidity) = aht20_convert(&buf);
         assert_eq!(temp, -50.0);
         assert_eq!(humidity, 0.0);
+    }
+
+    #[test]
+    fn watchdog_greift_erst_nach_ablauf_der_frist() {
+        let timeout = Duration::from_secs(90);
+        // Frisches Lebenszeichen bei t=1000 ms.
+        let last_ok = 1_000u64;
+        // Kurz davor: nicht abgelaufen.
+        assert!(!watchdog_expired(last_ok, 1_000 + 89_999, timeout));
+        // Genau auf der Grenze: abgelaufen.
+        assert!(watchdog_expired(last_ok, 1_000 + 90_000, timeout));
+        // Deutlich darüber: abgelaufen.
+        assert!(watchdog_expired(last_ok, 1_000 + 200_000, timeout));
+    }
+
+    #[test]
+    fn watchdog_vertraegt_rueckwaerts_springende_uhr() {
+        // now < last_ok (z. B. NTP-Korrektur): saturating_sub -> 0, nicht abgelaufen.
+        assert!(!watchdog_expired(5_000, 4_000, Duration::from_secs(90)));
     }
 
     #[test]

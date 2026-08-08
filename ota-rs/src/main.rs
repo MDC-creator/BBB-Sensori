@@ -6,6 +6,7 @@
 //! zurückgerollt. Läuft als root über einen systemd-Timer.
 
 use std::error::Error;
+use std::fmt;
 use std::fs;
 use std::io::Read;
 use std::os::unix::fs::PermissionsExt;
@@ -126,6 +127,71 @@ fn sha256_hex(data: &[u8]) -> String {
         .collect()
 }
 
+/// Fehlerfälle der Integritätsprüfung eines heruntergeladenen Binaries.
+#[derive(Debug, PartialEq, Eq)]
+enum VerifyError {
+    /// Die SHA256-Datei enthielt keinen Hash.
+    EmptyExpected,
+    /// Es wurden keine Daten geliefert – ein leeres Binary ist nie ein
+    /// gültiges Update und wird abgelehnt, auch wenn die Summe rechnerisch passt.
+    EmptyPayload,
+    /// Erwartete und berechnete Summe weichen ab.
+    Mismatch { expected: String, actual: String },
+}
+
+impl fmt::Display for VerifyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            VerifyError::EmptyExpected => write!(f, "SHA256-Datei enthält keinen Hash"),
+            VerifyError::EmptyPayload => write!(f, "heruntergeladenes Binary ist leer"),
+            VerifyError::Mismatch { expected, actual } => {
+                write!(
+                    f,
+                    "SHA256 stimmt nicht (erwartet {expected}, berechnet {actual})"
+                )
+            }
+        }
+    }
+}
+
+impl Error for VerifyError {}
+
+/// Prüft die Integrität der geladenen Bytes gegen den erwarteten Hash.
+///
+/// Reine Entscheidung ohne Hardware, Dateisystem oder Netzwerk: gleiche Eingabe
+/// ergibt immer dieselbe Ausgabe, daher unter `#[test]` prüfbar. Der Vergleich
+/// ist gegenüber Groß-/Kleinschreibung und umgebenden Leerzeichen robust.
+fn verify(expected_hash: &str, actual_bytes: &[u8]) -> Result<(), VerifyError> {
+    let expected = expected_hash.trim().to_lowercase();
+    if expected.is_empty() {
+        return Err(VerifyError::EmptyExpected);
+    }
+    if actual_bytes.is_empty() {
+        return Err(VerifyError::EmptyPayload);
+    }
+    let actual = sha256_hex(actual_bytes);
+    if actual != expected {
+        return Err(VerifyError::Mismatch { expected, actual });
+    }
+    Ok(())
+}
+
+/// Ergebnis des Gesundheits-Checks, nachdem der Dienst neu gestartet wurde.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+enum Health {
+    /// Dienst läuft nach dem Neustart.
+    Active,
+    /// Dienst kommt nicht sauber hoch.
+    Inactive,
+}
+
+/// Entscheidet allein anhand des Gesundheits-Checks, ob auf die gesicherte
+/// Version zurückgerollt wird. Reine Funktion – vom `systemctl`-Aufruf getrennt,
+/// damit die Entscheidung ohne laufenden Dienst testbar bleibt.
+fn should_rollback(health: Health) -> bool {
+    health == Health::Inactive
+}
+
 /// Momentan installierte Version (Tag), oder "keine".
 fn current_version() -> String {
     fs::read_to_string(VERSION_FILE)
@@ -198,13 +264,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     log("lade neues Binary …");
     let new_bin = fetch(&bin_url, &cfg.token)?;
     let sha_text = String::from_utf8(fetch(&sha_url, &cfg.token)?)?;
-    let expected = parse_expected_sha(&sha_text).ok_or("SHA256-Datei ist leer")?;
-    let actual = sha256_hex(&new_bin);
-    if actual != expected {
-        return Err(
-            format!("SHA256 stimmt nicht (erwartet {expected}, berechnet {actual})").into(),
-        );
-    }
+    let expected = parse_expected_sha(&sha_text).unwrap_or_default();
+    verify(&expected, &new_bin)?;
     log("SHA256 verifiziert");
 
     // 4. Atomarer Tausch: erst in temporäre Datei im Zielverzeichnis schreiben,
@@ -222,24 +283,30 @@ fn main() -> Result<(), Box<dyn Error>> {
     // 5. Dienst neu starten und Gesundheit prüfen.
     systemctl("restart")?;
     thread::sleep(Duration::from_secs(5));
-    if service_is_active() {
-        // Version festhalten, Backup aufräumen.
-        if let Some(dir) = Path::new(VERSION_FILE).parent() {
-            fs::create_dir_all(dir)?;
-        }
-        fs::write(VERSION_FILE, &release.tag_name)?;
-        let _ = fs::remove_file(&backup);
-        log(&format!("Update auf {} erfolgreich", release.tag_name));
-        Ok(())
+    let health = if service_is_active() {
+        Health::Active
     } else {
-        // 6. Rollback auf die gesicherte Version.
+        Health::Inactive
+    };
+
+    // 6. Rollback auf die gesicherte Version, falls der Dienst nicht hochkam.
+    if should_rollback(health) {
         log("Dienst kommt nicht hoch – Rollback");
         if Path::new(&backup).exists() {
             fs::rename(&backup, TARGET)?;
             systemctl("restart")?;
         }
-        Err("Update fehlgeschlagen, alte Version wiederhergestellt".into())
+        return Err("Update fehlgeschlagen, alte Version wiederhergestellt".into());
     }
+
+    // Erfolg: Version festhalten, Backup aufräumen.
+    if let Some(dir) = Path::new(VERSION_FILE).parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::write(VERSION_FILE, &release.tag_name)?;
+    let _ = fs::remove_file(&backup);
+    log(&format!("Update auf {} erfolgreich", release.tag_name));
+    Ok(())
 }
 
 #[cfg(test)]
@@ -269,6 +336,56 @@ mod tests {
     #[test]
     fn parse_expected_sha_leere_datei_ist_none() {
         assert_eq!(parse_expected_sha("   \n"), None);
+    }
+
+    #[test]
+    fn verify_akzeptiert_passenden_hash() {
+        // Korrekter SHA256 von b"abc".
+        let hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert_eq!(verify(hash, b"abc"), Ok(()));
+    }
+
+    #[test]
+    fn verify_ist_robust_gegen_grossschreibung_und_leerzeichen() {
+        // Gleicher Hash in Großbuchstaben, mit umgebenden Leerzeichen/Zeilenumbruch.
+        let hash = "  BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD\n";
+        assert_eq!(verify(hash, b"abc"), Ok(()));
+    }
+
+    #[test]
+    fn verify_lehnt_falschen_hash_ab() {
+        let expected = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        match verify(expected, b"abcd") {
+            Err(VerifyError::Mismatch {
+                expected: e,
+                actual,
+            }) => {
+                assert_eq!(e, expected);
+                assert_ne!(actual, expected);
+            }
+            other => panic!("erwartet Mismatch, war {other:?}"),
+        }
+    }
+
+    #[test]
+    fn verify_lehnt_leeren_erwarteten_hash_ab() {
+        // Leere SHA256-Datei -> parse liefert "" -> EmptyExpected.
+        assert_eq!(verify("", b"abc"), Err(VerifyError::EmptyExpected));
+        assert_eq!(verify("   \n", b"abc"), Err(VerifyError::EmptyExpected));
+    }
+
+    #[test]
+    fn verify_lehnt_leeres_binary_ab() {
+        // Der SHA256 des leeren Strings ist bekannt; trotz rechnerisch passender
+        // Summe muss ein leeres Binary als ungültiges Update abgelehnt werden.
+        let empty_hash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        assert_eq!(verify(empty_hash, b""), Err(VerifyError::EmptyPayload));
+    }
+
+    #[test]
+    fn should_rollback_nur_bei_inaktivem_dienst() {
+        assert!(should_rollback(Health::Inactive));
+        assert!(!should_rollback(Health::Active));
     }
 
     #[test]

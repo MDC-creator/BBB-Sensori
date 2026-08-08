@@ -126,6 +126,64 @@ Stand: produktiv aktiv, gemessene Referenz oder lokal demonstriert.
 
 ---
 
+## Qualitätssicherung
+
+Über die reine Funktion hinaus ist das Projekt auf drei Eigenschaften ausgelegt,
+die in eingebetteten Systemen über Feldtauglichkeit entscheiden:
+**Testbarkeit**, **Sicherheit im Fehlerfall** und **Nachvollziehbarkeit**.
+
+**Testbare Kernlogik.** Sicherheitsrelevante Entscheidungen sind als reine
+Funktionen von der Hardware getrennt, damit sie ohne Board prüfbar sind – die
+Hardware-Wrapper (Netzwerk, Dateisystem, `systemctl`, I²C) bleiben dünn:
+
+- `ota-rs`: `verify(expected_hash, bytes)` (SHA-256-Integrität, lehnt auch das
+  leere Binary ab) und `should_rollback(health)` (Rollback-Entscheidung, vom
+  `systemctl`-Aufruf getrennt).
+- `daemon-rs`: `aht20_convert` (Sensor-Umrechnung) und `watchdog_expired`
+  (Timeout-Entscheidung, uhrsprung-robust).
+
+Geprüft mit dem Bordmittel `#[test]` (`cargo test`) – u. a. korrekte und falsche
+Prüfsumme, leere Nutzlast, Rollback bei totem Dienst, Watchdog-Grenzfälle.
+
+**Sicherheit im Fehlerfall (Watchdog).** Der Sensordienst überwacht die
+MQTT-Verbindung über den Eventloop: jedes Ereignis – auch der Keep-Alive-Ping –
+ist ein Lebenszeichen. Bleibt es länger als `WATCHDOG_TIMEOUT` (90 s, drei
+Keep-Alive-Intervalle) aus, wird mit Zeitstempel und Grund protokolliert und in
+einen definierten sicheren Zustand zurückgesetzt: ein kontrollierter
+Prozess-Neustart durch systemd (`Restart=on-failure`), der TLS-Verbindung und
+Client-Zustand frisch aufbaut. Das schützt gegen: eine stumm hängende
+TCP-/TLS-Verbindung (Broker weg, NAT-Timeout, WLAN-/Ethernet-Ausfall), gegen
+einen im Reconnect festsitzenden Client und dagegen, dass die Cloud-Seite
+stumme, veraltete Werte für aktuell hält (ergänzt das Last-Will, das die
+Broker-Seite auf `offline` setzt).
+
+**Statische Analyse (cppcheck) als CI-Gate.** Die C-Anteile (Kernel-Treiber,
+PRU-Firmware) werden in der CI mit `cppcheck --enable=all --error-exitcode=1`
+geprüft; **jede** nicht unterdrückte Meldung lässt den Build fehlschlagen. Die
+Ausnahmeliste [`.cppcheck-suppressions`](.cppcheck-suppressions) deckt nur
+begründete Fehlalarme für freistehenden Code ab – fehlende Kernel-/PRU-Header
+(cppcheck braucht sie laut eigener Ausgabe nicht) und sysfs-/Modul-Callbacks,
+die über Structs aufgerufen werden und dadurch ungenutzt wirken. So bleibt das
+Gate scharf: eine echte neue Warnung (z. B. Pufferüberlauf, Null-Zugriff) färbt
+den Build rot. Diese Prüfung ist in dieser Iteration neu hinzugekommen.
+
+**Continuous Integration.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+läuft bei jedem Push und Pull Request:
+
+- **rust** – `cargo fmt --check`, `clippy -D warnings`, `cargo test`,
+  `build --release` für beide Crates (`daemon-rs`, `ota-rs`).
+- **cppcheck** – die statische Analyse der C-Anteile.
+
+Ein Fehlschlag färbt den Workflow rot; mit aktivierter Branch-Protection
+(*require status checks*) blockiert das den Merge. Die bestehende GitLab-CI
+prüft dieselbe Rust-Kette weiterhin.
+
+**Nachvollziehbarkeit.** [`TRACEABILITY.md`](TRACEABILITY.md) verknüpft jede
+zentrale Anforderung mit Umsetzung, zugehörigem Test und Stand – von der
+OTA-Integritätsprüfung über den Watchdog bis zum Verified Boot.
+
+---
+
 ## Komponenten nach Schicht
 
 | Schicht | Technik | Datei(en) |
@@ -165,6 +223,8 @@ realtime/       PREEMPT_RT-Kernel + Latenzmessung (cyclictest) + Modul-Cross-Bui
 secureboot/     Verified Boot: signiertes FIT-Image (U-Boot FIT_SIGNATURE)
 scripts/        Hilfsskripte (Software-PWM-Test)
 docs/           Architektur- und Hardware-Doku
+.github/        CI-Workflow (GitHub Actions: Rust-Tests + cppcheck-Gate)
+TRACEABILITY.md Anforderung -> Umsetzung -> Test -> Stand
 ```
 
 ---

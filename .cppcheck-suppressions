@@ -1,0 +1,14 @@
+# Begruendete Fehlalarme fuer die freistehenden C-Anteile (Kernel + PRU).
+# Nur bekanntes Rauschen steht hier -- jede echte neue Warnung laesst CI fehlschlagen.
+# Ausfuehrliche Begruendung siehe README, Abschnitt "Statische Analyse (cppcheck)".
+
+# Kernel- und PRU-/TI-Header fehlen im CI-Runner; cppcheck braucht sie nicht.
+missingInclude
+missingIncludeSystem
+
+# sysfs-/Modul-Callbacks werden ueber Structs aufgerufen, wirken daher ungenutzt.
+unusedFunction
+
+# Informative Ausgaben, keine Warnungen.
+checkersReport
+unmatchedSuppression
