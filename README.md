@@ -8,6 +8,14 @@ Jede Schicht – Bootloader, Device Tree, Kernel-Treiber, PRU-Firmware,
 Userspace-Dienste und Cloud-Anbindung – ist Teil dieses Repositorys und einzeln
 dokumentiert.
 
+**In Entwicklung:** ein eigener Sensorknoten für dieses Gateway, mit eigener Platine
+und eigenem Gehäuse – [MDC](#mdc--eigener-sensorknoten-in-entwicklung).
+
+<p>
+  <img src="docs/img/mdc/mdc_hauptplatine_3d.png" width="54%" alt="MDC Hauptplatine, 3D-Ansicht (KiCad)">
+  <img src="docs/img/mdc/mdc_gehaeuse_offen.png" width="40%" alt="MDC Gehäuse geöffnet, mit beiden Platinen (CAD)">
+</p>
+
 ---
 
 ## Architektur
@@ -300,6 +308,36 @@ Geplante nächste Schritte, noch nicht umgesetzt:
   Shared-RAM-Protokoll skalieren auf mehr LEDs.
 - **Erweiterte API für die LED-Steuerung** — mehr Muster, Parameter und Endpunkte
   für die Ansteuerung über die Weboberfläche.
+- **MDC als zusätzlicher Sensorknoten** — eigene Hardware, siehe unten.
+
+### MDC – eigener Sensorknoten (in Entwicklung)
+
+MDC ist ein kleines Gerät für den oberen Bildschirmrand: Es misst per
+Time-of-Flight-Sensor den Abstand zum Bildschirm und erinnert über eine LED-Leiste,
+wenn man zu nah sitzt – ohne Kamera und ohne personenbezogene Daten. Geplant ist die
+Anbindung an dieses Gateway: MDC publiziert seine Messwerte per MQTT, das
+BeagleBone verteilt sie wie die übrigen Sensorwerte an Weboberfläche und OPC-UA.
+
+```
+MDC (ESP32-C3, FreeRTOS)  ──MQTT──►  sensori/mdc/<id>  ──►  Gateway (BBB)  ──►  Web · OPC-UA
+```
+
+| | |
+|---|---|
+| MCU | ESP32-C3 (ESP-IDF / FreeRTOS), USB-C für Versorgung und Flashen |
+| Sensorik | VL53L1X (Time-of-Flight), LIS2DE12 (Neigung des Displays) |
+| Anzeige | 8 × WS2812B hinter Diffusoren, RGB-Status-LED |
+| Hardware | 2 eigene Platinen (KiCad, 2 Lagen, für JLCPCB-Bestückung), 3D-gedrucktes Gehäuse mit Klemmhalterung für Monitore und Laptops |
+| Stand | Platinen und Gehäuse entworfen und geprüft (ERC/DRC ohne Fehler), **noch nicht gefertigt** |
+
+<p>
+  <img src="docs/img/mdc/mdc_gehaeuse_front.png" width="94%" alt="MDC Gehäuse von vorn: LED-Fenster, ToF-Öffnung, Taster und Status-LED im Deckel (CAD)">
+</p>
+
+Schaltplan der Hauptplatine: [`docs/img/mdc/mdc_schaltplan_hauptplatine.svg`](docs/img/mdc/mdc_schaltplan_hauptplatine.svg)
+
+*CAD-Renderings, kein Foto. KiCad- und CAD-Dateien auf Anfrage.
+Die MDC-Bilder sind von der MIT-Lizenz ausgenommen (alle Rechte vorbehalten).*
 
 ---
 
