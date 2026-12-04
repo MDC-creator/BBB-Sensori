@@ -334,6 +334,14 @@ MDC (ESP32-C3, FreeRTOS)  ──MQTT──►  sensori/mdc/<id>  ──►  Gate
   <img src="docs/img/mdc/mdc_gehaeuse_front.png" width="94%" alt="MDC Gehäuse von vorn: LED-Fenster, ToF-Öffnung, Taster und Status-LED im Deckel (CAD)">
 </p>
 
+<p>
+  <img src="docs/img/mdc/mdc_deckel_stuetzen.png" width="94%" alt="MDC Deckel: Schraubpfosten der Hauptplatine, Stützsäulen unter Taster, Stecker und Modul, Deckelschrauben und Stützen der Frontplatine (CAD)">
+</p>
+
+Die Hauptplatine sitzt auf zwei verschraubten Pfosten; drei Stützsäulen tragen sie dort, wo
+Kraft auf sie wirkt (Taster im Deckel, von oben gesteckter Stecker, Modul). Der Deckel ist an
+drei Punkten verschraubt.
+
 Schaltplan der Hauptplatine: [`docs/img/mdc/mdc_schaltplan_hauptplatine.svg`](docs/img/mdc/mdc_schaltplan_hauptplatine.svg)
 
 *CAD-Renderings, kein Foto. KiCad- und CAD-Dateien auf Anfrage.
